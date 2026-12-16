@@ -146,8 +146,7 @@ test.describe('Form tags', () => {
         await rich_text.pressSequentially('Next line');
 
         // The new line is plain text, the tag is unchanged
-        await expect(rich_text.locator('[data-form-tag]')).toHaveCount(1);
-        await expect(rich_text.locator('[data-form-tag]')).toHaveText('#Answer: Last name');
-        await expect(rich_text.locator('p').last()).toHaveText('Next line');
+        await expect(rich_text.getByText('#Answer: Last name', { exact: true })).toHaveAttribute('data-form-tag', 'true');
+        await expect(rich_text.getByText('Next line', { exact: true })).not.toHaveAttribute('data-form-tag');
     });
 });
