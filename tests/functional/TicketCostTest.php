@@ -35,6 +35,8 @@
 namespace tests\units;
 
 use Computer;
+use Glpi\Asset\Capacity;
+use Glpi\Asset\Capacity\HasInfocomCapacity;
 use Glpi\Tests\DbTestCase;
 use Glpi\Tests\FormBuilder;
 use Glpi\Tests\FormTesterTrait;
@@ -117,6 +119,31 @@ class TicketCostTest extends DbTestCase
         );
         $computer->getFromDB($computer->getID());
         $this->assertSame(100., floatval($computer->fields['ticket_tco']));
+    }
+
+    public function testAddCostOnCustomAsset(): void
+    {
+        $definition = $this->initAssetDefinition(capacities: [new Capacity(name: HasInfocomCapacity::class)]);
+        $asset = $this->createItem($definition->getAssetClassName(), [
+            'name'        => __FUNCTION__,
+            'entities_id' => $this->getTestRootEntity(true),
+        ]);
+        $this->assertSame(0., floatval($asset->fields['ticket_tco']));
+
+        $ticket = $this->getNewTicket();
+        $this->getNewItemTicket([
+            'tickets_id' => $ticket->getID(),
+            'itemtype'   => $asset::class,
+            'items_id'   => $asset->getID(),
+        ]);
+        $this->getNewTicketCost([
+            'tickets_id'    => $ticket->getID(),
+            'cost_fixed'    => 10.,
+            'cost_material' => 15.,
+        ]);
+
+        $asset->getFromDB($asset->getID());
+        $this->assertSame(25., floatval($asset->fields['ticket_tco']));
     }
 
     public function testRemoveCost()
