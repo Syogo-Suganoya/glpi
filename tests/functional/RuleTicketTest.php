@@ -2181,4 +2181,61 @@ XML;
         $this->assertStringContainsString($rule->getCriteriaName('_groups_id_requester'), $output);
         $this->assertStringContainsString('Unknown group', $output);
     }
+    public function testAssignGroupRuleIsNotTriggeredByAttachmentOnCreation(): void
+    {
+        $this->login();
+
+        $entity_id = $this->getTestRootEntity(true);
+        $group_1   = getItemByTypeName('Group', '_test_group_1', true);
+        $group_2   = getItemByTypeName('Group', '_test_group_2', true);
+
+        // Rule: assign `_test_group_2` when there is no assigned group
+        $rule = $this->createItem(\RuleTicket::class, [
+            'name'         => __FUNCTION__,
+            'match'        => 'AND',
+            'is_active'    => 1,
+            'sub_type'     => \RuleTicket::class,
+            'condition'    => \RuleTicket::ONADD | \RuleTicket::ONUPDATE,
+            'entities_id'  => $entity_id,
+            'is_recursive' => 1,
+        ]);
+        $this->createItem(RuleCriteria::class, [
+            'rules_id'  => $rule->getID(),
+            'criteria'  => '_groups_id_assign',
+            'condition' => Rule::PATTERN_DOES_NOT_EXISTS,
+            'pattern'   => 1,
+        ]);
+        $this->createItem(RuleAction::class, [
+            'rules_id'    => $rule->getID(),
+            'action_type' => 'assign',
+            'field'       => '_groups_id_assign',
+            'value'       => $group_2,
+        ]);
+
+        // Create a ticket with an assigned group and an attachment.
+        // The document link updates the ticket before its actors are stored.
+        $filename = uniqid() . 'foo.png';
+        copy(FIXTURE_DIR . '/uploads/foo.png', GLPI_TMP_DIR . '/' . $filename);
+        $ticket = $this->createItem(Ticket::class, [
+            'name'             => __FUNCTION__,
+            'content'          => 'content',
+            'entities_id'      => $entity_id,
+            '_actors'          => [
+                'assign' => [
+                    ['itemtype' => 'Group', 'items_id' => $group_1, 'use_notification' => 1, 'alternative_email' => ''],
+                ],
+            ],
+            '_filename'        => [$filename],
+            '_prefix_filename' => [substr($filename, 0, 13)],
+        ], ['_actors', '_filename', '_prefix_filename']);
+
+        $this->assertSame(1, countElementsInTable('glpi_documents_items', ['itemtype' => Ticket::class, 'items_id' => $ticket->getID()]));
+
+        // Only the group given on creation is assigned, the rule has not been triggered
+        $groups = array_column(
+            (new \Group_Ticket())->find(['tickets_id' => $ticket->getID(), 'type' => \CommonITILActor::ASSIGN]),
+            'groups_id'
+        );
+        $this->assertSame([$group_1], array_values($groups));
+    }
 }
