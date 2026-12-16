@@ -41,6 +41,7 @@ use Glpi\Exception\Http\AccessDeniedHttpException;
 use Glpi\Exception\SessionExpiredException;
 use Glpi\Kernel\Kernel;
 use Glpi\Locale\LanguageRegistry;
+use Glpi\Locale\LocalOverrideGettextLoader;
 use Glpi\Plugin\Hooks;
 use Glpi\Security\SessionTracker;
 use Glpi\Session\SessionInfo;
@@ -958,7 +959,7 @@ class Session
 
             // Load local MO file if it exists -- keep last so it gets precedence
             if (file_exists($mofile)) {
-                $TRANSLATE->addTranslationFile('gettext', $mofile, 'glpi', $trytoload);
+                $TRANSLATE->addTranslationFile(LocalOverrideGettextLoader::class, $mofile, 'glpi', $trytoload);
             }
         }
 
@@ -1015,7 +1016,12 @@ class Session
 
                 // Load local MO file if it exists -- keep last so it gets precedence
                 if (file_exists($mofile)) {
-                    $TRANSLATE->addTranslationFile('gettext', $mofile, 'glpi', $lang);
+                    $TRANSLATE->addTranslationFile(
+                        $core_folder === GLPI_I18N_DIR ? 'gettext' : LocalOverrideGettextLoader::class,
+                        $mofile,
+                        'glpi',
+                        $lang
+                    );
                 }
             }
         }
