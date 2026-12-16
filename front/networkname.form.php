@@ -115,12 +115,8 @@ if (isset($_POST["add"])) {
         //TRANS: %s is the user login
         sprintf(__('%s updates an item'), $_SESSION["glpiname"])
     );
-    if ($node = getItemForItemtype($nn->fields["itemtype"])) {
-        if ($node->can($nn->fields["items_id"], READ)) {
-            Html::redirect($node->getLinkURL());
-        }
-    }
-    $nn->redirectToList();
+    // Stay on the network name form, as it still exists once dissociated from its item
+    Html::redirect(NetworkName::getFormURLWithID($_POST['id']));
 } elseif (isset($_POST['assign_address'])) { // From NetworkPort or NetworkEquipement
     $nn->check($_POST['addressID'], UPDATE);
 
