@@ -441,6 +441,36 @@ class Ticket extends CommonITILObject implements DefaultSearchRequestInterface
     }
 
     /**
+     * Check if the given user, who made an update on the ticket, is one of its requesters
+     * that is not assigned to it.
+     *
+     * The update may be done on behalf of this user by another session (e.g. by the mails collector),
+     * so the session user rights cannot be used to check it.
+     *
+     * @param int $users_id
+     *
+     * @return bool
+     */
+    private function isUpdateFromUnassignedRequester(int $users_id): bool
+    {
+        if ($users_id <= 0) {
+            return false;
+        }
+
+        $groups = array_column(Group_User::getUserGroups($users_id), 'id');
+
+        if (
+            $this->isUser(CommonITILActor::ASSIGN, $users_id)
+            || (count($groups) > 0 && $this->haveAGroup(CommonITILActor::ASSIGN, $groups))
+        ) {
+            return false;
+        }
+
+        return $this->isUser(CommonITILActor::REQUESTER, $users_id)
+            || (count($groups) > 0 && $this->haveAGroup(CommonITILActor::REQUESTER, $groups));
+    }
+
+    /**
      * Check if ticket has already been taken into account.
      *
      * @return bool
@@ -1971,6 +2001,7 @@ class Ticket extends CommonITILObject implements DefaultSearchRequestInterface
             if (
                 !$no_stat_computation
                 && !$this->isAlreadyTakenIntoAccount()
+                && !$this->isUpdateFromUnassignedRequester((int) $users_id_lastupdater)
                 && ($this->canTakeIntoAccount() || isCommandLine())
             ) {
                 $this->recomputeOlas();
