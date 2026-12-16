@@ -1867,6 +1867,16 @@ TWIG, $twig_params);
                     $options['_users_id_requester'] = $user_id_single['users_id'];
                 }
             }
+        } elseif (is_array($options['_actors']['requester'] ?? null)) {
+            // New object form reloaded after a requester change: the requesters are only in the posted actors,
+            // `_users_id_requester` still contains the default requester.
+            $requesters = array_filter(
+                $options['_actors']['requester'],
+                static fn($actor) => is_array($actor)
+                    && ($actor['itemtype'] ?? null) === User::class
+                    && (int) ($actor['items_id'] ?? 0) > 0 // ignore actor that is added by only its email
+            );
+            $options['_users_id_requester'] = count($requesters) === 1 ? (int) reset($requesters)['items_id'] : 0;
         }
         self::displayItemAddForm($object, $options);
     }

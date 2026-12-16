@@ -428,6 +428,49 @@ test('Enter key in requester field reloads new ticket form', async ({ profile, p
     await expect(page).toHaveURL(/\/front\/ticket\.form\.php$/);
 });
 
+test('My devices dropdown is refreshed when the requester is changed', async ({ profile, page, api }) => {
+    await profile.set(Profiles.SuperAdmin);
+
+    const unique = randomUUID();
+    const user_name = `requester-${unique}`;
+    const users_id = await api.createItem('User', {
+        name: user_name,
+        _profiles_id: 1, // Self-Service
+        _entities_id: getWorkerEntityId(),
+    });
+    await api.createItem('Computer', {
+        name: `Computer of ${user_name}`,
+        entities_id: getWorkerEntityId(),
+        users_id: users_id,
+    });
+
+    const ticket = new TicketPage(page);
+    await ticket.gotoCreationPage();
+
+    // Replace the default requester; the form is reloaded on each change
+    const waitForReload = () => page.waitForResponse(
+        (resp) => resp.url().includes('/front/ticket.form.php') && resp.request().method() === 'POST'
+    );
+    let reload = waitForReload();
+    await ticket.getDropdownByLabel('Requester').getByRole('listitem').getByRole('button', { name: 'Remove item' }).click();
+    await reload;
+    reload = waitForReload();
+    await ticket.getDropdownByLabel('Requester').getByRole('searchbox').click();
+    await page.keyboard.type(user_name);
+    await page.getByRole('option', { name: user_name }).click();
+    await reload;
+
+    // The "My devices" dropdown lists the devices of the new requester
+    // eslint-disable-next-line playwright/no-raw-locators -- "My devices" is not a label, the dropdown is next to it
+    const my_devices = page.getByRole('region', { name: 'Items' })
+        .getByText('My devices', { exact: true })
+        .locator('..')
+        .getByRole('combobox')
+        .last();
+    await my_devices.click();
+    await expect(page.getByRole('listbox').getByRole('option', { name: `Computer of ${user_name}` })).toBeVisible();
+});
+
 test('Costs tab loads', async ({ profile, page, api }) => {
     await profile.set(Profiles.SuperAdmin);
     const ticket_id = await api.createItem('Ticket', {
