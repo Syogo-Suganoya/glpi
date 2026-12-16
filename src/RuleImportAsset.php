@@ -773,7 +773,15 @@ class RuleImportAsset extends Rule
                         $it_criteria['SELECT'][] = 'glpi_networkports.id AS portid';
                     }
 
-                    $it_criteria['WHERE'][] = [$ntable . '.ifdescr' => $input['ifdescr']];
+                    // Network devices may report the remote port by its short name (e.g. LLDP `Gi1/0/49`),
+                    // which is stored as port name, whereas the port description is the long name
+                    // (e.g. `GigabitEthernet1/0/49`).
+                    $it_criteria['WHERE'][] = [
+                        'OR' => [
+                            [$ntable . '.ifdescr' => $input['ifdescr']],
+                            [$ntable . '.name' => $input['ifdescr']],
+                        ],
+                    ];
                     break;
 
                 case 'ifnumber':
