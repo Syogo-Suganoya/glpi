@@ -119,4 +119,35 @@ test.describe('Form tags', () => {
         await expect(tag_after).toHaveAttribute('data-form-tag', 'true');
         await expect(tag_after).toHaveAttribute('data-form-tag-value', String(last_name_question_id));
     });
+
+    test('text typed after a tag that ends a line is not added to the tag', async ({ page, profile, formImporter }) => {
+        await profile.set(Profiles.SuperAdmin);
+
+        const info = await formImporter.importForm('form-tags.json');
+        const form = new FormPage(page);
+        await form.gotoDestinationTab(info.getId());
+
+        const content_region = page.getByRole('region', { name: 'Content configuration' });
+        const rich_text = form.getRichTextByLabel('Content', content_region);
+        await content_region.getByRole('checkbox', { name: 'Auto config' }).uncheck();
+
+        // Type a label followed by a tag, and remove the space inserted after the tag
+        await rich_text.click();
+        await rich_text.press('Control+a');
+        await rich_text.press('Backspace');
+        await rich_text.pressSequentially('Name: #Last');
+        await page.getByRole('menuitem', { name: 'Answer: Last name' }).click();
+        await rich_text.press('Backspace');
+
+        // Go to the end of the line, after the tag, and add a new line
+        await rich_text.press('End');
+        await rich_text.press('ArrowRight');
+        await rich_text.press('Enter');
+        await rich_text.pressSequentially('Next line');
+
+        // The new line is plain text, the tag is unchanged
+        await expect(rich_text.locator('[data-form-tag]')).toHaveCount(1);
+        await expect(rich_text.locator('[data-form-tag]')).toHaveText('#Answer: Last name');
+        await expect(rich_text.locator('p').last()).toHaveText('Next line');
+    });
 });
