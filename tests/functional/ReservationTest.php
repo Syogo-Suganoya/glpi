@@ -42,6 +42,7 @@ use MassiveAction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReservationItem;
 use Session;
+use User;
 
 class ReservationTest extends DbTestCase
 {
@@ -648,7 +649,7 @@ class ReservationTest extends DbTestCase
         global $DB;
 
         // Create a user with Self-Service profile (simplified interface)
-        $user = new \User();
+        $user = new User();
         $user_id = $user->add([
             'name' => 'test_simplified_user',
             'password' => 'test123',
@@ -817,6 +818,47 @@ class ReservationTest extends DbTestCase
         ob_end_clean();
 
         $this->assertTrue($result, "showForm should work for creating new reservations with RESERVEANITEM right");
+    }
+
+    public function testShowFormDisplaysReservationAuthorWhenNotEditable(): void
+    {
+        $this->login();
+
+        $_SESSION['glpiactiveprofile']['computer'] = 0; // Prevent assets checks to alter results
+
+        $root_entity_id = getItemByTypeName("Entity", "_test_root_entity", true);
+
+        $computer = $this->createItem("Computer", [
+            "name" => "test computer showForm author",
+            "entities_id" => $root_entity_id,
+        ]);
+        $res_item = $this->createItem("ReservationItem", [
+            "itemtype" => "Computer",
+            "items_id" => $computer->getID(),
+            "is_active" => true,
+            "entities_id" => $root_entity_id,
+        ]);
+        $reservation = $this->createItem('Reservation', [
+            'begin' => '2024-01-01 10:00:00',
+            'end' => '2024-01-01 12:00:00',
+            'reservationitems_id' => $res_item->getID(),
+            'users_id' => Session::getLoginUserID(),
+            'comment' => 'showForm author test',
+        ]);
+
+        // Without the reservation UPDATE right, the "By" field is displayed as a read-only field.
+        $_SESSION['glpiactiveprofile']['reservation'] = ReservationItem::RESERVEANITEM;
+
+        // The ID is a string when it comes from the request, which makes `initForm()` reload the item fields.
+        ob_start();
+        $result = $reservation->showForm((string) $reservation->getID());
+        $output = ob_get_clean();
+
+        $this->assertTrue($result);
+        $this->assertStringContainsString(
+            htmlescape(User::getFriendlyNameById(Session::getLoginUserID())),
+            $output
+        );
     }
 
     /**

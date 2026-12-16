@@ -847,9 +847,6 @@ class Reservation extends CommonDBChild
             }
         }
 
-        $uid = (empty($ID) ? Session::getLoginUserID() : $resa->fields['users_id']);
-        $resa->fields["users_id_friendlyname"] = User::getFriendlyNameById($uid);
-
         $entities_id  = (isset($item)) ? $item->getEntityID() : Session::getActiveEntity();
         $canedit = Session::haveRight(Reservation::$rightname, UPDATE) && Session::haveAccessToEntity($entities_id);
 
@@ -867,6 +864,11 @@ class Reservation extends CommonDBChild
                              || Session::haveRightsOr(static::$rightname, [PURGE, UPDATE]);
 
         $resa->initForm($ID, $resa->fields);
+
+        // Must be computed after `initForm()`, as it may reload the fields from the database.
+        $uid = (empty($ID) ? Session::getLoginUserID() : $resa->fields['users_id']);
+        $resa->fields["users_id_friendlyname"] = User::getFriendlyNameById($uid);
+
         TemplateRenderer::getInstance()->display('components/form/reservation.html.twig', [
             'item'              => $resa,
             'items'             => $items,
