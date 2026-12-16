@@ -573,6 +573,20 @@ HTML,
             'encode_output_entities' => false,
             'expected_result'        => '<p>Watch this:</p><div class="video-embed" data-video-provider="video" data-video-src="https://cdn.example.com/clip.mp4"></div>',
         ];
+
+        // Content is always UTF-8, whatever the charset declared in the HTML (e.g. content of emails)
+        foreach (['iso-8859-1', 'Windows-1252'] as $charset) {
+            yield "UTF-8 content is preserved when {$charset} charset is declared" => [
+                'content'                => '<meta http-equiv="Content-Type" content="text/html; charset=' . $charset . '"><p>Réponse à la demande</p>',
+                'encode_output_entities' => false,
+                'expected_result'        => '<p>Réponse à la demande</p>',
+            ];
+            yield "UTF-8 content is preserved when {$charset} charset is declared (short syntax)" => [
+                'content'                => '<meta charset="' . $charset . '"><p>Réponse à la demande</p>',
+                'encode_output_entities' => false,
+                'expected_result'        => '<p>Réponse à la demande</p>',
+            ];
+        }
     }
 
     #[DataProvider('getSafeHtmlProvider')]
