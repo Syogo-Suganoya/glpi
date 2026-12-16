@@ -35,6 +35,7 @@
 namespace Glpi\Controller\Knowbase;
 
 use CommonDBTM;
+use Entity;
 use Glpi\Application\View\TemplateRenderer;
 use Glpi\Controller\AbstractController;
 use Glpi\Controller\CrudControllerTrait;
@@ -70,8 +71,10 @@ final class LinkItemController extends AbstractController
 
         if (
             $itemtype === ''
-            || $items_id <= 0
             || !is_a($itemtype, CommonDBTM::class, true)
+            // `0` is a valid ID for the root entity, but means "no item" for any other itemtype
+            || $items_id < 0
+            || ($items_id === 0 && $itemtype !== Entity::class)
         ) {
             throw new BadRequestHttpException();
         }
