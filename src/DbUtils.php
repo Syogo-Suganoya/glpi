@@ -1143,7 +1143,8 @@ final class DbUtils
 
         $lowest_valid_id = $table === 'glpi_entities' ? 0 : 1;
         if (!is_array($items_id)) {
-            if ($items_id <= $lowest_valid_id) {
+            if ($items_id <= 0) {
+                // Root entity (ID 0) or no item (ID <= 0 for any other table).
                 // Impossible for there to be any valid ancestors, so we already know the result
                 return [$items_id => $items_id];
             }

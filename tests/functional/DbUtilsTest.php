@@ -2104,4 +2104,52 @@ class DbUtilsTest extends DbTestCase
             array_values(getAncestorsOf('glpi_entities', $items)),
         );
     }
+
+    public function testGetAncestorsOfItemWithIdOne(): void
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        // Moving a dropdown requires an active session
+        $this->login();
+
+        $table = \Location::getTable();
+
+        // ID 1 is a valid ID for any table but entities, ensure that such an item exists at the root level.
+        if (countElementsInTable($table, ['id' => 1]) === 0) {
+            $this->assertTrue($DB->insert($table, [
+                'id'           => 1,
+                'name'         => 'Location with ID 1',
+                'completename' => 'Location with ID 1',
+                'entities_id'  => 0,
+                'is_recursive' => 1,
+            ]));
+        }
+        $this->assertTrue($DB->update(
+            $table,
+            [
+                'locations_id'    => 0,
+                'entities_id'     => 0,
+                'is_recursive'    => 1,
+                'level'           => 1,
+                'ancestors_cache' => null,
+                'sons_cache'      => null,
+            ],
+            ['id' => 1]
+        ));
+
+        $parent_id = $this->createItem(\Location::class, [
+            'name'         => 'Parent of location with ID 1',
+            'entities_id'  => 0,
+            'is_recursive' => 1,
+        ])->getID();
+
+        // Compute (and cache) the sons of the parent before the move
+        $this->assertSame([$parent_id], array_values(getSonsOf($table, $parent_id)));
+
+        $this->updateItem(\Location::class, 1, ['locations_id' => $parent_id]);
+
+        $this->assertSame([$parent_id], array_values(getAncestorsOf($table, 1)));
+        $this->assertContains(1, getSonsOf($table, $parent_id));
+    }
 }
