@@ -343,6 +343,41 @@ class SessionTest extends DbTestCase
         $this->assertEquals('Password from local PHP', __('Password'));
     }
 
+    public function testLocalI18nWithAnotherPluralRule()
+    {
+        /** @var Translator $TRANSLATE */
+        global $TRANSLATE;
+
+        // Lithuanian translation uses 4 plural forms, the local override uses only 3
+        $language = 'lt_LT';
+
+        $directory = GLPI_LOCAL_I18N_DIR . '/core_test_' . uniqid();
+        mkdir($directory, 0o755, true);
+        $this->local_i18n_directory = $directory;
+
+        $TRANSLATE->clearCache('glpi', $language);
+        \Session::loadLanguage($language);
+        $default_password = __('Password');
+        $default_plurals = array_map(static fn(int $n) => _n('Computer', 'Computers', $n), [1, 2, 10, 21]);
+
+        $this->assertNotEquals('Password', $default_password);
+
+        copy(
+            __DIR__ . '/../local_plural_mismatch.mo',
+            $directory . '/' . $language . '.mo'
+        );
+        $TRANSLATE->clearCache('glpi', $language);
+        \Session::loadLanguage($language);
+
+        // The override is applied, and the original translations and plural rule are kept
+        $this->assertEquals('Login from local gettext with another plural rule', __('Login'));
+        $this->assertEquals($default_password, __('Password'));
+        $this->assertEquals(
+            $default_plurals,
+            array_map(static fn(int $n) => _n('Computer', 'Computers', $n), [1, 2, 10, 21])
+        );
+    }
+
     public static function mustChangePasswordProvider()
     {
         $tests = [];

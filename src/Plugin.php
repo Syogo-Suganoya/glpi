@@ -47,6 +47,7 @@ use Glpi\Event;
 use Glpi\Exception\RedirectException;
 use Glpi\Exception\SessionExpiredException;
 use Glpi\Locale\LanguageRegistry;
+use Glpi\Locale\LocalOverrideGettextLoader;
 use Glpi\Marketplace\Controller as MarketplaceController;
 use Glpi\Marketplace\View as MarketplaceView;
 use Glpi\Plugin\Hooks;
@@ -638,7 +639,7 @@ class Plugin extends CommonDBTM
 
             // Load local MO file if it exists -- keep last so it gets precedence
             if (file_exists($mofile)) {
-                $TRANSLATE->addTranslationFile('gettext', $mofile, $plugin_key, $coretrytoload);
+                $TRANSLATE->addTranslationFile(LocalOverrideGettextLoader::class, $mofile, $plugin_key, $coretrytoload);
             }
         }
     }
