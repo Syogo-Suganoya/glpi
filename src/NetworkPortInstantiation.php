@@ -143,7 +143,9 @@ class NetworkPortInstantiation extends CommonDBChild
                     "networkports_id" => $this->fields['networkports_id'],
                 ]);
             }
-        } else {
+        } elseif (array_key_exists('sockets_id', $this->input)) {
+            // The socket has been explicitly unset (e.g. from the form).
+            // An update without `sockets_id` (e.g. from the inventory) must keep the current socket.
             // Retrieve the associated socket to disconnect it from the NetworkPortEthernet
             $socket = new Socket();
             if ($socket->getFromDBByCrit(["networkports_id" => $this->fields['networkports_id']])) {
