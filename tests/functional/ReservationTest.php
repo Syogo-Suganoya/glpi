@@ -649,7 +649,7 @@ class ReservationTest extends DbTestCase
         global $DB;
 
         // Create a user with Self-Service profile (simplified interface)
-        $user = new \User();
+        $user = new User();
         $user_id = $user->add([
             'name' => 'test_simplified_user',
             'password' => 'test123',
