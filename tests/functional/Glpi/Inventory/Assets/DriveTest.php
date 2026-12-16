@@ -155,6 +155,39 @@ class DriveTest extends AbstractInventoryAsset
         );
     }
 
+    public function testHandleInChildEntityCreatesUpdatableLink(): void
+    {
+        $this->login();
+        $this->setEntity('Root entity', true);
+
+        $computer = $this->createItem(\Computer::class, [
+            'name'        => __FUNCTION__,
+            'entities_id' => getItemByTypeName('Entity', '_test_child_1', true),
+        ]);
+
+        $converter = new Converter();
+        $json = json_decode($converter->convert($this->assetProvider()[0]['xml']));
+
+        $asset = new Drive($computer, $json->content->storages);
+        $asset->setExtraData((array) $json->content);
+        $this->assertTrue($asset->checkConf(new Conf()));
+        $asset->prepare();
+        $asset->handleLinks();
+        $asset->handle();
+
+        $link = new \Item_DeviceHardDrive();
+        $this->assertTrue($link->getFromDbByCrit(['itemtype' => \Computer::class, 'items_id' => $computer->getID()]));
+
+        // The device model created by the inventory is visible from all entities
+        $model = new \DeviceHardDrive();
+        $this->assertTrue($model->getFromDB($link->fields['deviceharddrives_id']));
+        $this->assertEquals(0, $model->fields['entities_id']);
+        $this->assertEquals(1, $model->fields['is_recursive']);
+
+        // The link can be updated (e.g. to unlock a field)
+        $this->assertTrue($link->can($link->getID(), UPDATE));
+    }
+
     public function testInventoryUpdate()
     {
         $computer = new \Computer();

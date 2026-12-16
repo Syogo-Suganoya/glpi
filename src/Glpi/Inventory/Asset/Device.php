@@ -127,7 +127,14 @@ abstract class Device extends InventoryAsset
                         $device_input[$device_criterion] = 0;
                     }
                 }
-                $device_id = $device->import($device_input + ['with_history' => false]);
+                // Device models are shared between all assets, whatever their entity (`import()` does not
+                // filter on entity). They must be visible from all entities, otherwise the links between
+                // assets and devices, that are stored in the device model entity, cannot be updated.
+                $device_id = $device->import($device_input + [
+                    'entities_id'  => 0,
+                    'is_recursive' => 1,
+                    'with_history' => false,
+                ]);
 
                 $i_criteria = $itemdevice->getImportCriteria();
                 $fk_input = [
