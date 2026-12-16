@@ -38,6 +38,7 @@ use Glpi\Controller\Security\MFAController;
 use Glpi\Exception\AuthenticationFailedException;
 use Glpi\Security\TOTPManager;
 use Glpi\Tests\DbTestCase;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 class MFAControllerTest extends DbTestCase
@@ -80,5 +81,51 @@ class MFAControllerTest extends DbTestCase
         // Clean up
         $totp->clearMFAFailures($users_id);
         $totp->disable2FAForUser($users_id);
+    }
+
+    public function testVerifyKeepsRedirectWithQueryString(): void
+    {
+        $users_id = getItemByTypeName('User', TU_USER, true);
+
+        $totp = new TOTPManager();
+        $totp->setSecretForUser($users_id, $totp->createSecret());
+        $totp->clearMFAFailures($users_id);
+        $backup_codes = $totp->regenerateBackupCodes($users_id);
+
+        $redirect = 'https://glpi.example/api.php/v2/authorize?scope=api+user&client_id=abc&response_type=code&redirect_uri=https%3A%2F%2Fapp.example%2Fcallback&state=xyz';
+        $_SESSION['mfa_pre_auth'] = ['user_id' => $users_id, 'redirect' => $redirect];
+
+        $request = Request::create('/MFA/Verify', 'POST', ['backup_code' => $backup_codes[0]]);
+        $response = (new MFAController())->verify($request);
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $target = $response->getTargetUrl();
+        $this->assertStringStartsWith('/front/login.php?', $target);
+        parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
+        $this->assertSame(['redirect' => $redirect], $query);
+
+        // Clean up
+        unset($_SESSION['mfa_pre_auth'], $_SESSION['mfa_success']);
+        $totp->clearMFAFailures($users_id);
+        $totp->disable2FAForUser($users_id);
+    }
+
+    public function testShowBackupCodesKeepsRedirectWhenMfaIsNotVerified(): void
+    {
+        $users_id = getItemByTypeName('User', TU_USER, true);
+
+        $redirect = '/front/ticket.form.php?id=1&forcetab=Ticket$main';
+        $_SESSION['mfa_pre_auth'] = ['user_id' => $users_id, 'redirect' => $redirect];
+        unset($_SESSION['mfa_success']);
+
+        $response = (new MFAController())->showBackupCodes(Request::create('/MFA/ShowBackupCodes'));
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $target = $response->getTargetUrl();
+        $this->assertStringStartsWith('/front/login.php?', $target);
+        parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
+        $this->assertSame(['redirect' => $redirect], $query);
+
+        unset($_SESSION['mfa_pre_auth']);
     }
 }

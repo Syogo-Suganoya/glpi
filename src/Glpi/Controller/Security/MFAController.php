@@ -128,7 +128,7 @@ final class MFAController extends AbstractController
         $algorithm = null;
 
         $in_grace_period = $totp->get2FAEnforcement($users_id) === TOTPManager::ENFORCEMENT_MANDATORY_GRACE_PERIOD && !$totp->is2FAEnabled($users_id);
-        $query_params = isset($pre_auth_data['redirect']) ? sprintf('redirect=%s', $pre_auth_data['redirect']) : '';
+        $query_params = $this->getLoginQueryParams($pre_auth_data);
 
         if (!($in_grace_period && $request->request->has('skip_mfa'))) {
             $totp->checkMFARateLimit($users_id);
@@ -183,12 +183,28 @@ final class MFAController extends AbstractController
     {
         $pre_auth_data = $_SESSION['mfa_pre_auth'] ?? null;
         if (!isset($_SESSION['mfa_success'], $pre_auth_data)) {
-            $query_params = isset($pre_auth_data['redirect']) ? http_build_query($pre_auth_data['redirect']) : '';
+            $query_params = $this->getLoginQueryParams($pre_auth_data);
             return new RedirectResponse($request->getBasePath() . '/front/login.php?' . $query_params);
         }
         $totp = new TOTPManager();
         return new StreamedResponse(static function () use ($pre_auth_data, $totp) {
             $totp->showBackupCodes((int) $pre_auth_data['user_id']);
         });
+    }
+
+    /**
+     * Build the query string used to resume the login process, keeping the
+     * redirect URL (that may contain its own query string) properly encoded.
+     *
+     * @param array<string, mixed>|null $pre_auth_data
+     */
+    private function getLoginQueryParams(?array $pre_auth_data): string
+    {
+        $redirect = $pre_auth_data['redirect'] ?? null;
+        if (!is_string($redirect) || $redirect === '') {
+            return '';
+        }
+
+        return http_build_query(['redirect' => $redirect]);
     }
 }
