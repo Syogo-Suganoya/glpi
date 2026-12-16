@@ -70,6 +70,13 @@ if ($_POST["idtable"] && class_exists($_POST["idtable"])) {
     $idor_params = [
         'displaywith' => $displaywith,
     ];
+    if ($_POST["idtable"] === Entity::class) {
+        // The root entity ID is 0, that is also the ID of the empty choice.
+        // As done by `Dropdown::show()`, do not display the empty choice for entities,
+        // and use an invalid ID as default value, so the root entity can be selected.
+        $p['value'] = -1;
+        $p['display_emptychoice'] = false;
+    }
     if (isset($_POST['value'])) {
         $p['value'] = $_POST['value'];
     }
