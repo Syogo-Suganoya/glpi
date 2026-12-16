@@ -10362,6 +10362,7 @@ CREATE TABLE `glpi_assets_assets` (
   `cpu` int NOT NULL DEFAULT '0',
   `uptime` varchar(255) DEFAULT NULL,
   `last_pages_counter` int NOT NULL DEFAULT '0',
+  `ticket_tco` decimal(20,4) DEFAULT '0.0000',
   `custom_fields` json,
   PRIMARY KEY (`id`),
   KEY `assets_assetdefinitions_id` (`assets_assetdefinitions_id`),
