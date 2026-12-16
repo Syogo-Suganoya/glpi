@@ -389,6 +389,47 @@ class AuthTest extends DbTestCase
         $this->assertSame($hash, $user->fields['password']);
     }
 
+    public static function emptyPasswordProvider(): iterable
+    {
+        yield 'null' => [null];
+        yield 'empty string' => [''];
+    }
+
+    #[DataProvider('emptyPasswordProvider')]
+    public function testLoginWithoutStoredPasswordIsRejected(?string $stored_password): void
+    {
+        /** @var \DBmysql $DB */
+        global $DB;
+
+        $this->login();
+
+        $username = 'test_no_password_' . mt_rand();
+        $user = $this->createItem(User::class, [
+            'name'         => $username,
+            '_profiles_id' => 1,
+        ]);
+        $user_id = $user->getID();
+
+        // Write the password directly in DB, to be sure that no hash is stored.
+        $this->assertTrue(
+            $DB->update(
+                User::getTable(),
+                ['password' => $stored_password],
+                ['id' => $user_id]
+            )
+        );
+
+        $this->logOut();
+
+        $auth = new Auth();
+        $this->assertFalse($auth->login($username, 'mypassword', true));
+        $this->assertContains(__('Incorrect username or password'), $auth->getErrors());
+        $this->assertNotContains(
+            __('For security reasons, your password has expired. Please contact your administrator to reset it.'),
+            $auth->getErrors()
+        );
+    }
+
     public function testRememberMeLastLogin(): void
     {
         global $CFG_GLPI, $DB;
