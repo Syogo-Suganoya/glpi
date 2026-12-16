@@ -3543,6 +3543,50 @@ class TicketTest extends DbTestCase
         }
     }
 
+    public function testFollowupFromUnassignedRequesterDoesNotTakeIntoAccount()
+    {
+        // Super-admin session, as when emails are collected manually
+        $this->login();
+        $_SESSION['glpiset_default_tech'] = false;
+
+        $requester_id = getItemByTypeName(User::class, 'post-only', true);
+        $tech_id      = getItemByTypeName(User::class, 'tech', true);
+
+        $ticket = $this->createItem(Ticket::class, [
+            'name'                => 'Ticket to check followups from requester',
+            'content'             => 'Content',
+            'entities_id'         => $this->getTestRootEntity(true),
+            '_users_id_requester' => $requester_id,
+        ]);
+        $this->assertTrue($ticket->getFromDB($ticket->getID()));
+        $this->assertNull($ticket->fields['takeintoaccountdate']);
+        $this->assertFalse($ticket->isUser(CommonITILActor::ASSIGN, $requester_id));
+
+        // A followup written by the requester (e.g. imported by the mails collector) does not take the ticket into account
+        $this->modifyCurrentTime('+1 second');
+        $this->createItem(ITILFollowup::class, [
+            'itemtype' => Ticket::class,
+            'items_id' => $ticket->getID(),
+            'users_id' => $requester_id,
+            'content'  => 'Followup from the requester',
+        ]);
+        $this->assertTrue($ticket->getFromDB($ticket->getID()));
+        $this->assertNull($ticket->fields['takeintoaccountdate']);
+        $this->assertEquals(0, (int) $ticket->fields['takeintoaccount_delay_stat']);
+
+        // A followup written by another user still takes the ticket into account
+        $this->modifyCurrentTime('+1 second');
+        $this->createItem(ITILFollowup::class, [
+            'itemtype' => Ticket::class,
+            'items_id' => $ticket->getID(),
+            'users_id' => $tech_id,
+            'content'  => 'Followup from a technician',
+        ]);
+        $this->assertTrue($ticket->getFromDB($ticket->getID()));
+        $this->assertEquals($_SESSION['glpi_currenttime'], $ticket->fields['takeintoaccountdate']);
+        $this->assertGreaterThan(0, (int) $ticket->fields['takeintoaccount_delay_stat']);
+    }
+
     /**
      * Tests taken into account state.
      */
