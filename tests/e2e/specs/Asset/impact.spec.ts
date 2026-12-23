@@ -169,7 +169,7 @@ for (const { description, wait_for_last_results } of [
         const first_search_url = /ajax\/impact\.php\?.*filter=First/;
         await page.route(first_search_url, async (route) => {
             // Get the response now, so that it is sent as soon as it is released
-            const response = await route.fetch();
+            const response = await route.fetch({ maxRetries: 2 });
             await first_search_released;
             await route.fulfill({ response });
         });
