@@ -41,6 +41,12 @@ export class GlpiFormServiceCatalogController
     #default_sort_strategy;
 
     /**
+     * ID of the last items request, used to ignore outdated responses
+     * @type {number}
+     */
+    #load_request_id = 0;
+
+    /**
      * @constructor
      * @param {Object} sort_icons - Icons for sorting
      * @param {string} default_sort_strategy - Server-configured default sort strategy
@@ -156,14 +162,25 @@ export class GlpiFormServiceCatalogController
 
     async #loadItems(url_params)
     {
+        const request_id = ++this.#load_request_id;
+
         const url = `${CFG_GLPI.root_doc}/ServiceCatalog/Items`;
         let response = await fetch(`${url}?${url_params}`);
+        let html = await response.text();
+        if (request_id !== this.#load_request_id) {
+            return;
+        }
+
         if (!response.ok) { // We fallback the response to the root page
             response = await fetch(`${url}`);
+            html = await response.text();
+            if (request_id !== this.#load_request_id) {
+                return;
+            }
             this.#updateHistory('');
         }
 
-        this.#getFormsArea().innerHTML = await response.text();
+        this.#getFormsArea().innerHTML = html;
         this.#updateBreadcrumb();
     }
 
