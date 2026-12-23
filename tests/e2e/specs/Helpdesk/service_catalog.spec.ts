@@ -117,6 +117,47 @@ test.describe('Service Catalog Page', () => {
         await expect(page.getByText('No forms found')).toBeVisible();
     });
 
+    test(`Outdated search response does not replace the last search results`, async ({page, profile, api}) => {
+        const first_uuid = randomUUID();
+        const first_form = `First ${first_uuid}`;
+        const last_form = `Last ${randomUUID()}`;
+        await profile.set(Profiles.SuperAdmin);
+        await createActiveForm(api, first_form, getWorkerEntityId());
+        await createActiveForm(api, last_form, getWorkerEntityId());
+
+        // Hold the response of the first search
+        let releaseFirstSearch = () => {};
+        const first_search_released = new Promise<void>((resolve) => {
+            releaseFirstSearch = resolve;
+        });
+        const first_search_url = new RegExp(`/ServiceCatalog/Items\\?filter=.*${first_uuid}`);
+        await page.route(first_search_url, async (route) => {
+            await first_search_released;
+            await route.continue();
+        });
+
+        const service_catalog = new ServiceCatalogPage(page);
+        await service_catalog.goto();
+        // The sort dropdown is displayed once the controller is ready
+        await expect(service_catalog.getDropdownByLabel('Sort by')).toBeVisible();
+
+        // Search again while the first search is still running
+        const first_request = page.waitForRequest(first_search_url);
+        await service_catalog.getTextbox('Search for forms...').fill(first_form);
+        await first_request;
+        await service_catalog.doSearchItem(last_form);
+        await expect(service_catalog.getItemRegion(last_form)).toBeVisible();
+
+        // The first response comes last, it must be ignored
+        const first_response = page.waitForResponse(first_search_url);
+        releaseFirstSearch();
+        await (await first_response).finished();
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+        await expect(service_catalog.getItemRegion(last_form)).toBeVisible();
+        await expect(service_catalog.getItemRegion(first_form)).toHaveCount(0);
+    });
+
     test(`Can use the service catalog on the central interface`, async ({page, profile, api}) => {
         const uuid = randomUUID();
         const form_name = `Test form for service_catalog_page ${uuid}`;
