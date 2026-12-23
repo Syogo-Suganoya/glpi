@@ -34,6 +34,12 @@
 
 export class GlpiHelpdeskIndexController
 {
+    /**
+     * ID of the last search request, used to ignore outdated responses
+     * @type {number}
+     */
+    #search_request_id = 0;
+
     constructor()
     {
         const input = this.#getSearchInput();
@@ -59,6 +65,7 @@ export class GlpiHelpdeskIndexController
 
     async #executeSearch()
     {
+        const request_id = ++this.#search_request_id;
         const input = this.#getSearchInput();
         try {
             const url = `${CFG_GLPI.root_doc}/Helpdesk/Search`;
@@ -70,8 +77,17 @@ export class GlpiHelpdeskIndexController
             if (!response.ok) {
                 throw new Error("Failed to load results");
             }
-            this.#getSearchResultsDiv().innerHTML = await response.text();
+            const html = await response.text();
+            if (request_id !== this.#search_request_id) {
+                return;
+            }
+
+            this.#getSearchResultsDiv().innerHTML = html;
         } catch (e) {
+            if (request_id !== this.#search_request_id) {
+                return;
+            }
+
             console.error(e);
             glpi_toast_error(
                 __("Unexpected error")

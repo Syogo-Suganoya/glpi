@@ -309,4 +309,64 @@ test.describe('Helpdesk Search with FormProvider', () => {
             .toBeAttached()
         ;
     });
+
+    for (const { description, overrides } of [
+        { description: 'response', overrides: {} },
+        { description: 'error', overrides: { status: 500, body: '' } },
+    ]) {
+        test(`Outdated search ${description} is ignored`, async ({
+            page,
+            profile,
+            api,
+        }) => {
+            const first_id = getUniqueId();
+            const last_id = getUniqueId();
+            const first_form = `First ${first_id}`;
+            const last_form = `Last ${last_id}`;
+
+            await profile.set(Profiles.SuperAdmin);
+            await createActiveForm(api, first_form);
+            await createActiveForm(api, last_form);
+
+            // Hold the response of the first search
+            let releaseFirstSearch = () => {};
+            const first_search_released = new Promise<void>((resolve) => {
+                releaseFirstSearch = resolve;
+            });
+            const first_search_url = new RegExp(`/Helpdesk/Search\\?filter=${first_id}`);
+            await page.route(first_search_url, async (route) => {
+                const response = await route.fetch({ maxRetries: 2 });
+                await first_search_released;
+                await route.fulfill({ response, ...overrides });
+            });
+
+            await profile.set(Profiles.SelfService);
+            await page.goto('/Helpdesk');
+
+            // The results area is displayed on click once the controller is ready
+            await expect(async () => {
+                await getSearchInput(page).click();
+                await expect(page.getByLabel('Search results', { exact: true }))
+                    .not.toHaveClass(/d-none/, { timeout: 500 })
+                ;
+            }).toPass();
+
+            // Search again while the first search is still running
+            const first_request = page.waitForRequest(first_search_url);
+            await getSearchInput(page).fill(first_id);
+            await first_request;
+            await getSearchInput(page).fill(last_id);
+            await expect(page.getByRole('link', { name: last_form })).toBeVisible();
+
+            // The first response comes last, it must be ignored
+            const first_response = page.waitForResponse(first_search_url);
+            releaseFirstSearch();
+            await (await first_response).finished();
+            await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+            await expect(page.getByRole('link', { name: last_form })).toBeVisible();
+            await expect(page.getByRole('link', { name: first_form })).toHaveCount(0);
+            await expect(page.getByText('Unexpected error')).toHaveCount(0);
+        });
+    }
 });
