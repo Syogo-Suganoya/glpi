@@ -130,6 +130,9 @@ var GLPIImpact = {
     selectedItemtype: "",
     addAssetPage: 0,
 
+    // ID of the current asset search, used to ignore outdated responses
+    assetSearchId: 0,
+
     // Action stack for undo/redo
     undoStack: [],
     redoStack: [],
@@ -3115,7 +3118,7 @@ var GLPIImpact = {
             // If a node was deleted and its itemtype is the same as the one
             // selected in the add node panel, refresh the search
             if (itemtype == GLPIImpact.selectedItemtype) {
-                $(GLPIImpact.selectors.sideSearchResults).html("");
+                GLPIImpact.resetAssetsSearch();
                 GLPIImpact.searchAssets(
                     GLPIImpact.selectedItemtype,
                     JSON.stringify(GLPIImpact.getUsedAssets()),
@@ -3742,6 +3745,16 @@ var GLPIImpact = {
     },
 
     /**
+    * Clear the assets search results and ignore the searches that are still
+    * pending or running, as their results would be added to the new ones
+    */
+    resetAssetsSearch: function() {
+        GLPIImpact.assetSearchId++;
+        searchAssetsDebounced.cancel();
+        $(GLPIImpact.selectors.sideSearchResults).html("");
+    },
+
+    /**
     * Ask the backend for available assets to insert into the graph
     *
     * @param {String} itemtype
@@ -3759,6 +3772,8 @@ var GLPIImpact = {
                 return node.data('id');
             });
 
+        const search_id = GLPIImpact.assetSearchId;
+
         $(GLPIImpact.selectors.sideSearchSpinner).show();
         $(GLPIImpact.selectors.sideSearchNoResults).hide();
         $.ajax({
@@ -3772,6 +3787,10 @@ var GLPIImpact = {
                 'page'    : page,
             },
             success: function(data){
+                if (search_id !== GLPIImpact.assetSearchId) {
+                    return;
+                }
+
                 $.each(data.items, function(index, value) {
                     var graph_id = itemtype + GLPIImpact.NODE_ID_SEPERATOR + value['id'];
                     var isHidden = hidden.indexOf(graph_id) !== -1;
@@ -3809,6 +3828,10 @@ var GLPIImpact = {
                 $(GLPIImpact.selectors.sideSearchSpinner).hide();
             },
             error: function(){
+                if (search_id !== GLPIImpact.assetSearchId) {
+                    return;
+                }
+
                 alert("error");
             },
         });
@@ -4043,6 +4066,7 @@ var GLPIImpact = {
             $(GLPIImpact.selectors.sideSearchSelectItemtype).hide();
 
             // Empty search
+            GLPIImpact.resetAssetsSearch();
             GLPIImpact.searchAssets(
                 GLPIImpact.selectedItemtype,
                 JSON.stringify(GLPIImpact.getUsedAssets()),
@@ -4055,12 +4079,12 @@ var GLPIImpact = {
         $(GLPIImpact.selectors.sideSearch + ' > h4 > i').click(function() {
             $(GLPIImpact.selectors.sideSearch).hide();
             $(GLPIImpact.selectors.sideSearchSelectItemtype).show();
-            $(GLPIImpact.selectors.sideSearchResults).html("");
+            GLPIImpact.resetAssetsSearch();
         });
 
         $(GLPIImpact.selectors.sideFilterAssets).on('input', function() {
             // Reset results
-            $(GLPIImpact.selectors.sideSearchResults).html("");
+            GLPIImpact.resetAssetsSearch();
             $(GLPIImpact.selectors.sideSearchMore).hide();
             $(GLPIImpact.selectors.sideSearchSpinner).show();
             $(GLPIImpact.selectors.sideSearchNoResults).hide();
