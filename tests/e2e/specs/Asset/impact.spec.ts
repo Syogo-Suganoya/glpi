@@ -30,6 +30,7 @@
  * ---------------------------------------------------------------------
  */
 
+import { randomUUID } from 'crypto';
 import { test, expect } from '../../fixtures/glpi_fixture';
 import { ImpactPage } from '../../pages/ImpactPage';
 import { Profiles } from '../../utils/Profiles';
@@ -146,3 +147,55 @@ test('Saving a group twice without reloading the page (#25192)', async ({ page, 
         return window.GLPIImpact.cy.getElementById(`Computer::${assetId}`).data('parent');
     }, late_asset_id)).toBe(String(realCompoundId));
 });
+
+for (const { description, wait_for_last_results } of [
+    { description: 'after the last results', wait_for_last_results: true },
+    { description: 'before the last search is sent', wait_for_last_results: false },
+]) {
+    test(`Outdated assets search response is ignored when received ${description}`, async ({ page, profile, api }) => {
+        await profile.set(Profiles.SuperAdmin);
+        const entities_id = getWorkerEntityId();
+        const first_asset = `First ${randomUUID()}`;
+        const last_asset = `Last ${randomUUID()}`;
+        const main_asset_id = await api.createItem('Computer', { name: 'Impact main asset', entities_id });
+        await api.createItem('Computer', { name: first_asset, entities_id });
+        await api.createItem('Computer', { name: last_asset, entities_id });
+
+        // Hold the response of the first search
+        let releaseFirstSearch = () => {};
+        const first_search_released = new Promise<void>((resolve) => {
+            releaseFirstSearch = resolve;
+        });
+        const first_search_url = /ajax\/impact\.php\?.*filter=First/;
+        await page.route(first_search_url, async (route) => {
+            // Get the response now, so that it is sent as soon as it is released
+            const response = await route.fetch({ maxRetries: 2 });
+            await first_search_released;
+            await route.fulfill({ response });
+        });
+
+        const impact_page = new ImpactPage(page);
+        await impact_page.gotoComputerImpact(main_asset_id);
+        await impact_page.doOpenAssetsSearch('Computers');
+
+        // Search again while the first search is still running
+        const first_request = page.waitForRequest(first_search_url);
+        await impact_page.assets_filter.fill(first_asset);
+        await first_request;
+
+        const last_result = page.getByText(last_asset, { exact: true });
+        const first_response = page.waitForResponse(first_search_url);
+        await impact_page.assets_filter.fill(last_asset);
+        // eslint-disable-next-line playwright/no-conditional-in-test
+        if (wait_for_last_results) {
+            await last_result.waitFor();
+        }
+        releaseFirstSearch();
+        await (await first_response).finished();
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+        // Only the results of the last search are displayed
+        await expect(last_result).toBeVisible();
+        await expect(page.getByText(first_asset, { exact: true })).toHaveCount(0);
+    });
+}

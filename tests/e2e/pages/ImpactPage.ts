@@ -41,6 +41,8 @@ export class ImpactPage extends GlpiPage
     public readonly view_as_list_button: Locator;
     public readonly view_as_graph_button: Locator;
     public readonly save_button: Locator;
+    public readonly add_asset_button: Locator;
+    public readonly assets_filter: Locator;
 
     public constructor(page: Page)
     {
@@ -54,10 +56,18 @@ export class ImpactPage extends GlpiPage
         this.view_as_graph_button = page.getByTitle('View graphical representation');
         // eslint-disable-next-line playwright/no-raw-locators
         this.save_button = page.locator('#save_impact');
+        this.add_asset_button = page.getByTitle('Add asset', { exact: true });
+        this.assets_filter = page.getByPlaceholder('Filter assets...');
     }
 
     public async gotoComputerImpact(computer_id: number): Promise<void>
     {
         await this.page.goto(`/front/computer.form.php?id=${computer_id}&forcetab=Impact$1`);
+    }
+
+    public async doOpenAssetsSearch(itemtype_name: string): Promise<void>
+    {
+        await this.add_asset_button.click();
+        await this.page.getByRole('img', { name: itemtype_name, exact: true }).click();
     }
 }
