@@ -232,6 +232,36 @@ class ContractTest extends DbTestCase
         $this->assertCount(1, $relation_items, 'Original Contract_User not found!');
     }
 
+    public function testUserTabCountMatchesVisibleContracts(): void
+    {
+        $this->login();
+
+        $user = getItemByTypeName(\User::class, 'glpi');
+        foreach (['_test_child_1', '_test_child_2'] as $entity_name) {
+            $contract = $this->createItem(\Contract::class, [
+                'name'        => 'Contract in ' . $entity_name,
+                'entities_id' => getItemByTypeName(\Entity::class, $entity_name, true),
+            ]);
+            $this->createItem(\Contract_User::class, [
+                'users_id'     => $user->getID(),
+                'contracts_id' => $contract->getID(),
+            ]);
+        }
+
+        $_SESSION['glpishow_count_on_tabs'] = 1;
+        $relation = new \Contract_User();
+
+        // Both contracts are visible from the parent entity
+        $this->setEntity('_test_root_entity', true);
+        $this->assertCount(2, \Contract_User::getListForItem($user));
+        $this->assertSame('Contracts 2', strip_tags($relation->getTabNameForItem($user)));
+
+        // Only the contract of the current entity is visible
+        $this->setEntity('_test_child_1', false);
+        $this->assertCount(1, \Contract_User::getListForItem($user));
+        $this->assertSame('Contracts 1', strip_tags($relation->getTabNameForItem($user)));
+    }
+
     public function testPurgeDeletesRelations()
     {
         $this->login();

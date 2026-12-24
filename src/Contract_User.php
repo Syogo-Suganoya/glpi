@@ -86,7 +86,7 @@ class Contract_User extends CommonDBRelation
         if (Contract::canView() && $item::class === User::class) {
             $nb = 0;
             if ($_SESSION['glpishow_count_on_tabs']) {
-                $nb = countElementsInTable(Contract_User::getTable(), ['users_id' => $item->fields['id']]);
+                $nb = self::countForItem($item);
             }
             return self::createTabEntry(Contract::getTypeName(Session::getPluralNumber()), $nb, $item::class);
         }
