@@ -654,6 +654,43 @@ class ReservationTest extends DbTestCase
         $this->assertEquals($count_before + 1, $count_after, "handleAddForm should create reservation without explicit permission checks");
     }
 
+    public function testShowFormDisplaysReservationUserWhenReadonly(): void
+    {
+        $this->login();
+
+        $entity_id = $this->getTestRootEntity(only_id: true);
+        $computer = $this->createItem(Computer::class, [
+            'name'        => __FUNCTION__,
+            'entities_id' => $entity_id,
+        ]);
+        $res_item = $this->createItem(ReservationItem::class, [
+            'itemtype'    => Computer::class,
+            'items_id'    => $computer->getID(),
+            'is_active'   => true,
+            'entities_id' => $entity_id,
+        ]);
+        $reservation = $this->createItem(\Reservation::class, [
+            'begin'               => '2024-01-01 10:00:00',
+            'end'                 => '2024-01-01 12:00:00',
+            'reservationitems_id' => $res_item->getID(),
+            'users_id'            => Session::getLoginUserID(),
+        ]);
+
+        // The user can edit its own reservation, but not change its user
+        $_SESSION['glpiactiveprofile']['reservation'] = ReservationItem::RESERVEANITEM;
+
+        // The ID is a string when it comes from the request
+        ob_start();
+        $result = $reservation->showForm((string) $reservation->getID());
+        $html = ob_get_clean();
+
+        $this->assertTrue($result);
+        $this->assertStringContainsString(
+            htmlescape(\User::getFriendlyNameById(Session::getLoginUserID())),
+            $html
+        );
+    }
+
     /**
      * Test showForm method without explicit permission checks
      */
