@@ -103,7 +103,9 @@ export class LinkItemFormController
             10,
         );
 
-        if (!itemtype || itemtype === '0' || !items_id) {
+        // `0` is a valid ID for the root entity, but means "no item" for any other itemtype.
+        const is_valid_id = itemtype === 'Entity' ? items_id >= 0 : items_id > 0;
+        if (!itemtype || itemtype === '0' || Number.isNaN(items_id) || !is_valid_id) {
             this.#showError(__('Please select an item to link.'));
             return;
         }
