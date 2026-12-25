@@ -3709,6 +3709,9 @@ JS;
 
                     // Content settings
                     entity_encoding: 'raw',
+                    // Let the caret move outside of inline elements that ends a line (default value + form tags),
+                    // so text can be typed after them instead of being inserted inside them.
+                    inline_boundaries_selector: 'a[href],code,span.mce-annotation,span[data-form-tag]',
                     invalid_elements: '{$invalid_elements}',
                     readonly: {$readonlyjs},
                     relative_urls: false,
