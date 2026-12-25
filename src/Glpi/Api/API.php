@@ -1801,7 +1801,10 @@ abstract class API
                 // manage multiple values (ex: IP adresses)
                 $current_values = [];
                 for ($valindex = 0; $valindex < $rvalues['count']; $valindex++) {
-                    $current_values[] = $rvalues[$valindex]['name'];
+                    // Additional fields may contain more values than the main field (ex: actors without user account)
+                    if (array_key_exists('name', $rvalues[$valindex])) {
+                        $current_values[] = $rvalues[$valindex]['name'];
+                    }
                 }
                 if (count($current_values) == 1) {
                     $current_values = $current_values[0];

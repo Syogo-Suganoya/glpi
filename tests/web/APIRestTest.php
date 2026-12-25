@@ -511,6 +511,61 @@ class APIRestTest extends TestCase
         }
     }
 
+    public function testSearchWithAnonymousActors(): void
+    {
+        $data = $this->query(
+            'createItems',
+            [
+                'verb'     => 'POST',
+                'itemtype' => Ticket::class,
+                'headers'  => ['Session-Token' => $this->session_token],
+                'json'     => [
+                    'input' => [
+                        'name'    => __FUNCTION__,
+                        'content' => __FUNCTION__,
+                        '_actors' => [
+                            'requester' => [
+                                [
+                                    'itemtype'          => User::class,
+                                    'items_id'          => 2,
+                                    'use_notification'  => 0,
+                                    'alternative_email' => '',
+                                ],
+                                [
+                                    'itemtype'          => User::class,
+                                    'items_id'          => 0,
+                                    'use_notification'  => 1,
+                                    'alternative_email' => 'anonymous@example.com',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            201
+        );
+        $tickets_id = $data['id'];
+
+        // The anonymous requester has no user ID.
+        // No warning should be logged on the server, see `tearDown()`.
+        $data = $this->query(
+            'search',
+            [
+                'itemtype' => Ticket::class,
+                'headers'  => ['Session-Token' => $this->session_token],
+                'query'    => [
+                    'criteria'     => [
+                        ['field' => 2, 'searchtype' => 'equals', 'value' => $tickets_id],
+                    ],
+                    'forcedisplay' => [2, 4],
+                ],
+            ]
+        );
+
+        $this->assertCount(1, $data['data']);
+        $this->assertEquals(2, $data['data'][0][4]);
+    }
+
     public function testSearchAllAssets()
     {
         // Test that searching AllAssets (itemtype without database table) doesn't crash
