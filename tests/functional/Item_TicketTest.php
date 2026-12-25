@@ -74,6 +74,46 @@ class Item_TicketTest extends AbstractCommonItilObject_ItemTest
         $this->assertEquals(100, $computer->fields['ticket_tco']);
     }
 
+    public function testItemAddFormUsesPostedRequester(): void
+    {
+        $this->login();
+
+        $glpi_id = getItemByTypeName(User::class, 'glpi', true);
+        $tech_id = getItemByTypeName(User::class, 'tech', true);
+
+        $ticket = new Ticket();
+        $ticket->getEmpty();
+
+        // New ticket form reloaded after the requester has been changed:
+        // `_users_id_requester` is still the default requester (the current user), the new one is in `_actors`.
+        $options = [
+            'entities_id'         => $this->getTestRootEntity(true),
+            '_canupdate'          => true,
+            '_users_id_requester' => $glpi_id,
+            '_actors'             => [
+                'requester' => [
+                    ['itemtype' => User::class, 'items_id' => $tech_id, 'use_notification' => 1, 'alternative_email' => ''],
+                ],
+            ],
+        ];
+        ob_start();
+        Item_Ticket::itemAddForm($ticket, $options);
+        $html = ob_get_clean();
+
+        // "My devices" dropdown lists the devices of the new requester (they are loaded by `ajax/getDropdownMyDevices.php`)
+        $this->assertStringContainsString('tracking_my_devices', $html);
+        $this->assertStringContainsString(sprintf('"userID":%d', $tech_id), $html);
+        $this->assertStringNotContainsString(sprintf('"userID":%d', $glpi_id), $html);
+
+        // No "My devices" dropdown when there are several requesters, as for an existing ticket
+        $options['_actors']['requester'][] = ['itemtype' => User::class, 'items_id' => $glpi_id, 'use_notification' => 1, 'alternative_email' => ''];
+        ob_start();
+        Item_Ticket::itemAddForm($ticket, $options);
+        $html = ob_get_clean();
+
+        $this->assertStringNotContainsString('tracking_my_devices', $html);
+    }
+
     public function testDeleteFormRequiresRightsOnTheTicket(): void
     {
         $this->login();
