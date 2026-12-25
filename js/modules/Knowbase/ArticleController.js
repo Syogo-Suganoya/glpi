@@ -57,6 +57,9 @@ export class GlpiKnowbaseArticleController
      */
     #container;
 
+    /** @type {HTMLElement} */
+    #offcanvas_container;
+
     /**
      * @type {GlpiKnowbaseArticleSidePanelController}
      */
@@ -161,6 +164,7 @@ export class GlpiKnowbaseArticleController
     constructor(container, side_panel_container, offcanvas_container, mode)
     {
         this.#container = container;
+        this.#offcanvas_container = offcanvas_container;
         // The side panel (comments, related items, service catalog, revisions...)
         // is only meaningless in "add" mode, where the article doesn't exist yet.
         if (mode !== "add") {
@@ -277,9 +281,25 @@ export class GlpiKnowbaseArticleController
         }
     }
 
+    /**
+     * Listen to an event sent by the content of the side panel.
+     *
+     * On small screens, this content is displayed in the offcanvas, which is
+     * outside of the article container: its events do not bubble to it.
+     *
+     * @param {string} name
+     * @param {(e: CustomEvent) => void} handler
+     */
+    #onSidePanelEvent(name, handler)
+    {
+        for (const target of [this.#container, this.#offcanvas_container]) {
+            target.addEventListener(name, handler);
+        }
+    }
+
     #initDiffListeners()
     {
-        this.#container.addEventListener('glpi:kb:compare', (e) => {
+        this.#onSidePanelEvent('glpi:kb:compare', (e) => {
             if (this.#is_editing) {
                 e.preventDefault();
                 glpi_alert({
@@ -291,11 +311,11 @@ export class GlpiKnowbaseArticleController
             this.#showDiff(e.detail);
         });
 
-        this.#container.addEventListener('glpi:kb:compare-off', () => {
+        this.#onSidePanelEvent('glpi:kb:compare-off', () => {
             this.#hideDiff();
         });
 
-        this.#container.addEventListener('glpi:kb:compare-translation', async (e) => {
+        this.#onSidePanelEvent('glpi:kb:compare-translation', async (e) => {
             if (this.#is_editing) {
                 e.preventDefault();
                 glpi_alert({
@@ -307,14 +327,14 @@ export class GlpiKnowbaseArticleController
             await this.#showTranslationDiff(e.detail);
         });
 
-        this.#container.addEventListener('glpi:kb:translation-reverted', async (e) => {
+        this.#onSidePanelEvent('glpi:kb:translation-reverted', async (e) => {
             const {language} = e.detail;
             if (this.#translation_language === language) {
                 await this.#loadTranslationContent(language);
             }
         });
 
-        this.#container.addEventListener('glpi:kb:show-translation', async (e) => {
+        this.#onSidePanelEvent('glpi:kb:show-translation', async (e) => {
             const {language} = e.detail;
 
             if (this.#is_editing) {
@@ -329,7 +349,7 @@ export class GlpiKnowbaseArticleController
             await this.#enterTranslationPreviewForLanguage(language);
         });
 
-        this.#container.addEventListener('glpi:kb:exit-translation', () => {
+        this.#onSidePanelEvent('glpi:kb:exit-translation', () => {
             this.#exitTranslationMode();
         });
     }

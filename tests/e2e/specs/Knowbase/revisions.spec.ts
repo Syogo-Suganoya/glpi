@@ -341,6 +341,36 @@ test('Clicking current version deactivates comparison', async ({ page, profile, 
     await expect(page.getByText('Updated content')).toBeVisible();
 });
 
+test('Can compare a revision on small screens', async ({ page, profile, api }) => {
+    await profile.set(Profiles.SuperAdmin);
+    const kb = new KnowbaseItemPage(page);
+
+    const id = await api.createItem('KnowbaseItem', {
+        name: 'Small screen title',
+        entities_id: getWorkerEntityId(),
+        answer: '<p>Original content</p>',
+    });
+    await api.updateItem('KnowbaseItem', id, { answer: '<p>Updated content</p>' });
+
+    // The history is displayed in the offcanvas, which is outside of the article
+    await page.setViewportSize({ width: 600, height: 800 });
+    await kb.goto(id);
+    await expect(page.getByText('Updated content')).toBeVisible();
+    await kb.articleActionsMenu.click();
+    await kb.getButton('History').click();
+
+    const revisions = page.getByTestId('offcanvas').getByTestId('history-event');
+    const article = page.getByRole('article', { includeHidden: true });
+
+    // Activate comparison on the initial revision
+    await revisions.nth(1).click();
+    await expect(article).toHaveClass(/kb-article--diff-mode/);
+
+    // Click on "Current version" to deactivate comparison
+    await revisions.nth(0).click();
+    await expect(article).not.toHaveClass(/kb-article--diff-mode/);
+});
+
 test('History is loaded page by page as the user scrolls', async ({ page, profile, api }) => {
     await profile.set(Profiles.SuperAdmin);
     const kb = new KnowbaseItemPage(page);
