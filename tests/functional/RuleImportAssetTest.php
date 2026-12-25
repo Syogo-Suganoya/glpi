@@ -904,6 +904,78 @@ class RuleImportAssetTest extends DbTestCase
     }
 
     /**
+     * Search device based on IP + ifdescr, when ifdescr is the port name (short name)
+     */
+    public function testUpdateIPIfdescrMatchingPortName(): void
+    {
+        // LLDP remote port is reported with its short name, that is the port name
+        $input = [
+            'ifdescr' => 'Fa0/1',
+            'ip'      => '192.168.0.2',
+        ];
+        $rule_collection = new \RuleImportAssetCollection();
+        $rule = new \RuleImportAsset();
+        $network_equipment = new \NetworkEquipment();
+        $network_port = new \NetworkPort();
+
+        $networkequipments_id = $network_equipment->add([
+            'entities_id' => 0,
+            'name'        => 'network-03',
+        ]);
+        $this->assertGreaterThan(0, $networkequipments_id);
+
+        $a_portids = [];
+        $ports_id = $network_port->add([
+            'mac'                => '00:1a:6c:9a:fc:99',
+            'name'               => 'Fa0/1',
+            'logical_number'     => '10101',
+            'instantiation_type' => \NetworkPortEthernet::class,
+            'items_id'           => $networkequipments_id,
+            'itemtype'           => \NetworkEquipment::class,
+            'ip'                 => '192.168.0.1',
+            '_create_children'   => 1,
+            'NetworkName_name'   => '',
+            'NetworkName_fqdns_id' => 0,
+            'NetworkName__ipaddresses' => [
+                '-1' => '192.168.0.1',
+            ],
+            'ifdescr'         => 'FastEthernet0/1',
+        ]);
+        $this->assertGreaterThan(0, $ports_id);
+        $a_portids[] = $ports_id;
+
+        $ports_id = $network_port->add([
+            'mac'                => '00:1a:6c:9a:fc:98',
+            'name'               => 'Fa0/2',
+            'logical_number'     => '10102',
+            'instantiation_type' => \NetworkPortEthernet::class,
+            'items_id'           => $networkequipments_id,
+            'itemtype'           => \NetworkEquipment::class,
+            'ip'                 => '192.168.0.2',
+            '_create_children'   => 1,
+            'NetworkName_name'   => '',
+            'NetworkName_fqdns_id' => 0,
+            'NetworkName__ipaddresses' => [
+                '-1' => '192.168.0.2',
+            ],
+            'ifdescr'         => 'FastEthernet0/2',
+        ]);
+        $this->assertGreaterThan(0, $ports_id);
+        $a_portids[] = $ports_id;
+
+        $data = $rule_collection->processAllRules($input, [], ['class' => $this]);
+
+        $this->assertGreaterThan(0, (int) $data['_ruleid']);
+
+        $this->assertTrue($rule->getFromDB($data['_ruleid']));
+        $this->assertSame('Global update (by ip+ifdescr not restricted port)', $rule->fields['name']);
+        $this->assertSame($networkequipments_id, $this->items_id);
+        $this->assertSame(\NetworkEquipment::class, $this->itemtype);
+        $this->assertCount(count($a_portids), $this->ports_id);
+        $this->assertEqualsCanonicalizing($a_portids, $this->ports_id);
+    }
+
+    /**
      * Case have only the mac address (mac found on switches)
      */
     public function testSearchMac_nomoredata()
