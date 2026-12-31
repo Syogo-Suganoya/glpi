@@ -384,16 +384,14 @@ class Telemetry extends CommonGLPI
     {
         global $CFG_GLPI;
 
-        $out = "<a id='view_telemetry' href='" . htmlescape($CFG_GLPI['root_doc']) . "/ajax/telemetry.php' class='btn btn-sm btn-info'>
+        $out = "<button type='button' id='view_telemetry' class='btn btn-sm btn-info'>
          " . __s('See what would be sent...') . "
-      </a>";
+      </button>";
         $out .= Html::scriptBlock("
-         $('#view_telemetry').on('click', function(e) {
-            e.preventDefault();
-
+         $('#view_telemetry').on('click', function() {
             glpi_ajax_dialog({
                title: _.escape('" . jsescape(__('Telemetry data')) . "'),
-               url: $('#view_telemetry').attr('href'),
+               url: '" . jsescape($CFG_GLPI['root_doc'] . '/ajax/telemetry.php') . "',
                dialogclass: 'modal-lg'
             });
          });");
