@@ -65,16 +65,16 @@
    <div class="saved-searches-tabs">
       <ul class="nav nav-tabs border-0" data-bs-toggle="tabs">
          <li class="nav-item">
-            <a class="nav-link active" data-bs-target="#itemtype-filtered" data-bs-toggle="tab"
-               href="{{ path('ajax/savedsearch.php?action=display_mine&itemtype=' ~ itemtype) }}">
+            <button type="button" class="nav-link active" data-bs-target="#itemtype-filtered" data-bs-toggle="tab"
+                    data-glpi-ajax-content="{{ path('ajax/savedsearch.php?action=display_mine&itemtype=' ~ itemtype) }}">
                {{ itemtype|itemtype_name }}
-            </a>
+            </button>
          </li>
          <li class="nav-item">
-            <a class="nav-link" data-bs-target="#all-savedsearches" data-bs-toggle="tab"
-               href="{{ path('ajax/savedsearch.php?action=display_mine&inverse=true&itemtype=' ~ itemtype) }}">
+            <button type="button" class="nav-link" data-bs-target="#all-savedsearches" data-bs-toggle="tab"
+                    data-glpi-ajax-content="{{ path('ajax/savedsearch.php?action=display_mine&inverse=true&itemtype=' ~ itemtype) }}">
                {{ __('Others') }}
-            </a>
+            </button>
          </li>
       </ul>
       <div class="saved-searches-panel-content tab-content">
@@ -104,14 +104,14 @@
 <script nonce="{{ csp_nonce() }}" type="text/javascript">
 $(function() {
    // init tabs
-   $('#saved-searches-panel-{{ rand }} a[data-bs-toggle="tab"]').on('shown.bs.tab', function(e) {
+   $('#saved-searches-panel-{{ rand }} [data-bs-toggle="tab"]').on('shown.bs.tab', function(e) {
       if ($(this).is(":hidden")) {
          return;
       }
       e.preventDefault();
 
       var tablink = $(this);
-      var url     = tablink.attr('href');
+      var url     = tablink.attr('data-glpi-ajax-content');
       var target  = tablink.attr('data-bs-target');
       var index   = tablink.closest('.nav-item').index();
 
@@ -122,7 +122,7 @@ $(function() {
       });
    });
    // load initial tab
-   $('#saved-searches-panel-{{ rand }} a[data-bs-target]:first').trigger('shown.bs.tab');
+   $('#saved-searches-panel-{{ rand }} [data-bs-target]:first').trigger('shown.bs.tab');
 
    // toggle panel
    $(document).on('click', '.show-saved-searches', function() {
@@ -131,7 +131,7 @@ $(function() {
          .toggleClass('d-none')
          .toggleClass('responsive-toggle');
 
-      $('#saved-searches-panel-{{ rand }} a[data-bs-toggle="tab"]').trigger('shown.bs.tab');
+      $('#saved-searches-panel-{{ rand }} [data-bs-toggle="tab"]').trigger('shown.bs.tab');
    });
 
    // close panel
