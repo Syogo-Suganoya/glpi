@@ -380,6 +380,17 @@
             </div>
 
             <script nonce="{{ csp_nonce() }}">
+                $(function() {
+                    // The test email is sent using the saved configuration, so it must not be possible to send it
+                    // while there are unsaved changes.
+                    const $button = $('#test-email-btn');
+                    const $form = $button.closest('form');
+                    const saved_values = $form.serialize();
+                    $form.on('input change', function () {
+                        $button.prop('disabled', $form.serialize() !== saved_values);
+                    });
+                });
+
                 $('#test-email-btn').on('click', function () {
                     const $modal = $('#mailTestLogModal');
 
