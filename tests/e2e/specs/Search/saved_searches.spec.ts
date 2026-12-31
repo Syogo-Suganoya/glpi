@@ -47,6 +47,7 @@ test('Can switch between the tabs of the saved searches panel', async ({ page, p
     await expect(message).toBeVisible();
 
     // The content of a tab is not a full page, it must not be opened in a new browser tab
+    await expect(others_tab).not.toHaveAttribute('href');
     await others_tab.click({ button: 'middle' });
     await expect(others_tab).toHaveAttribute('aria-selected', 'false');
 
